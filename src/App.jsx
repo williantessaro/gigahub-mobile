@@ -137,7 +137,7 @@ function App() {
   }, []);
 
   // Verificador Automático de Versão (Roda sempre que abre o APK ou volta para o App)
-  const APP_VERSION_CODE = 29;
+  const APP_VERSION_CODE = 30;
 
   const checkMobileServerVersion = async () => {
     try {
