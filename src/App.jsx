@@ -10,6 +10,7 @@ import MobileMessages from './pages/MobileMessages';
 import MobileClients from './pages/MobileClients';
 import MobileGigaMente from './pages/MobileGigaMente';
 import MobileLogin from './pages/MobileLogin';
+import MobileLeadAlertBanner from './components/MobileLeadAlertBanner';
 import { biometricService } from './services/biometricService';
 
 // Mapeia o pathname atual para a página correspondente (Padrão inicial: GigaCRM Kanban)
@@ -136,7 +137,7 @@ function App() {
   }, []);
 
   // Verificador Automático de Versão (Roda sempre que abre o APK ou volta para o App)
-  const APP_VERSION_CODE = 28;
+  const APP_VERSION_CODE = 29;
 
   const checkMobileServerVersion = async () => {
     try {
@@ -396,6 +397,7 @@ function App() {
     return (
       <>
         {renderUpdateBanner()}
+        <MobileLeadAlertBanner user={user} onNavigate={navigateTo} />
         <MobileKanban 
           user={user}
           onLogout={handleLogout}
@@ -412,6 +414,7 @@ function App() {
   return (
     <>
       {renderUpdateBanner()}
+      <MobileLeadAlertBanner user={user} onNavigate={navigateTo} />
       <MobileLayout 
         currentPage={currentPage} 
         onNavigate={navigateTo} 

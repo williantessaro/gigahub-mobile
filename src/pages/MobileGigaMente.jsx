@@ -1105,9 +1105,11 @@ export default function MobileGigaMente({ onNavigate }) {
     setVideoActionFeedback('⏳ Extraindo foto do rosto e amostra de voz do seu vídeo...');
     try {
       const videoB64 = await fileToDataUrl(file);
-      // 1. Define o vídeo como fonte da amostra de voz (o motor FFmpeg + XTTS-v2 extrai o áudio limpo em 22kHz)
+      // 1. Define o vídeo como fonte da amostra de voz e Vídeo Matriz do clone (3-em-1)
       setNewCloneVoiceBase64(videoB64);
       setNewCloneVoiceName(`${file.name} (Voz extraída do vídeo)`);
+      setNewCloneMatrixVideoBase64(videoB64);
+      setNewCloneMatrixVideoName(file.name || 'video_matriz.mp4');
 
       // 2. Extrai um frame nítido do rosto usando HTML5 <video> + <canvas>
       const frameB64 = await new Promise((resolve) => {
@@ -2541,6 +2543,8 @@ export default function MobileGigaMente({ onNavigate }) {
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px', flexWrap: 'wrap' }}>
                     <label
                       style={{
+                        position: 'relative',
+                        overflow: 'hidden',
                         flex: 1,
                         padding: '9px 12px',
                         borderRadius: '10px',
@@ -2559,8 +2563,9 @@ export default function MobileGigaMente({ onNavigate }) {
                       <input
                         type="file"
                         accept="image/*,video/*"
+                        onClick={(e) => { e.target.value = ''; }}
                         onChange={handleSelectJobSceneMedia}
-                        style={{ display: 'none' }}
+                        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer', zIndex: 2 }}
                       />
                     </label>
                     {jobSceneMediaBase64 && (
@@ -2787,6 +2792,8 @@ export default function MobileGigaMente({ onNavigate }) {
                       Escolha ou grave um vídeo de 15 a 30 segundos olhando para a câmera. O app extrai <strong>automaticamente a foto do seu rosto e a sua voz</strong>!
                     </div>
                     <label style={{
+                      position: 'relative',
+                      overflow: 'hidden',
                       display: 'inline-flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -2806,8 +2813,9 @@ export default function MobileGigaMente({ onNavigate }) {
                       <input
                         type="file"
                         accept="video/*"
+                        onClick={(e) => { e.target.value = ''; }}
                         onChange={handleCloneVideoSelfieUpload}
-                        style={{ display: 'none' }}
+                        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer', zIndex: 2 }}
                       />
                     </label>
                   </div>
@@ -2878,6 +2886,8 @@ export default function MobileGigaMente({ onNavigate }) {
                         />
                       )}
                       <label style={{
+                        position: 'relative',
+                        overflow: 'hidden',
                         flex: 1,
                         padding: '9px 12px',
                         borderRadius: '8px',
@@ -2893,8 +2903,9 @@ export default function MobileGigaMente({ onNavigate }) {
                         <input
                           type="file"
                           accept="image/*"
+                          onClick={(e) => { e.target.value = ''; }}
                           onChange={handleClonePhotoUpload}
-                          style={{ display: 'none' }}
+                          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer', zIndex: 2 }}
                         />
                       </label>
                     </div>
@@ -2954,6 +2965,8 @@ export default function MobileGigaMente({ onNavigate }) {
                       )}
 
                       <label style={{
+                        position: 'relative',
+                        overflow: 'hidden',
                         flex: 1,
                         padding: '9px 10px',
                         borderRadius: '8px',
@@ -2969,8 +2982,9 @@ export default function MobileGigaMente({ onNavigate }) {
                         <input
                           type="file"
                           accept="audio/*,video/*"
+                          onClick={(e) => { e.target.value = ''; }}
                           onChange={handleCloneVoiceFileUpload}
-                          style={{ display: 'none' }}
+                          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer', zIndex: 2 }}
                         />
                       </label>
                     </div>
@@ -3012,6 +3026,8 @@ export default function MobileGigaMente({ onNavigate }) {
                       Grave você no celular andando, gesticulando ou no showroom. O motor usará o seu corpo e caminhada reais para sempre e sincronizará sua voz e boca em todos os vídeos novos!
                     </div>
                     <label style={{
+                      position: 'relative',
+                      overflow: 'hidden',
                       display: 'block',
                       padding: '9px 12px',
                       borderRadius: '8px',
@@ -3027,6 +3043,7 @@ export default function MobileGigaMente({ onNavigate }) {
                       <input
                         type="file"
                         accept="video/*"
+                        onClick={(e) => { e.target.value = ''; }}
                         onChange={(e) => {
                           const file = e.target.files?.[0];
                           if (!file) return;
@@ -3037,7 +3054,7 @@ export default function MobileGigaMente({ onNavigate }) {
                           };
                           r.readAsDataURL(file);
                         }}
-                        style={{ display: 'none' }}
+                        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer', zIndex: 2 }}
                       />
                     </label>
                   </div>
@@ -4031,6 +4048,8 @@ export default function MobileGigaMente({ onNavigate }) {
             <div style={{ marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <label
                 style={{
+                  position: 'relative',
+                  overflow: 'hidden',
                   flex: 1,
                   padding: '8px 10px',
                   borderRadius: '10px',
@@ -4049,8 +4068,9 @@ export default function MobileGigaMente({ onNavigate }) {
                 <input
                   type="file"
                   accept="image/*,video/*"
+                  onClick={(e) => { e.target.value = ''; }}
                   onChange={handleSelectJobSceneMedia}
-                  style={{ display: 'none' }}
+                  style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer', zIndex: 2 }}
                 />
               </label>
               {jobSceneMediaBase64 && (
