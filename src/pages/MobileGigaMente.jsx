@@ -96,6 +96,15 @@ export default function MobileGigaMente({ onNavigate }) {
   const [jobSceneMediaType, setJobSceneMediaType] = useState('');
   const [jobSceneMediaName, setJobSceneMediaName] = useState('');
 
+  // Estados do Modo Editor IA no Mobile (vídeo real -> cortes, karaokê, zoom, 3D)
+  const [editorVideoFile, setEditorVideoFile] = useState(null);
+  const [editorPromptText, setEditorPromptText] = useState('Corta as pausas, coloca legenda karaokê pt-BR, zoom dinâmico nos destaques, título no topo e normaliza o áudio.');
+  const [editorStyle, setEditorStyle] = useState('reels_dynamic');
+  const [editorAspectRatio, setEditorAspectRatio] = useState('9:16');
+  const [editorHeadline, setEditorHeadline] = useState('');
+  const [editorPlanPreview, setEditorPlanPreview] = useState(null);
+  const [isSubmittingEditor, setIsSubmittingEditor] = useState(false);
+
   // Formulário de Criação / Atualização de Avatar (Foto, Vídeo 2-em-1 e Gravação de Voz)
   const [newCloneName, setNewCloneName] = useState('');
   const [newCloneGender, setNewCloneGender] = useState('M');
@@ -1452,6 +1461,87 @@ export default function MobileGigaMente({ onNavigate }) {
     }
   };
 
+  const handleRunMobileEditorIA = async (planOnly = false) => {
+    if (!editorPromptText.trim()) {
+      setVideoActionFeedback('⚠️ Descreva em português o que deseja editar no vídeo.');
+      return;
+    }
+    if (!planOnly && !editorVideoFile) {
+      setVideoActionFeedback('⚠️ Selecione um vídeo da galeria do celular para editar.');
+      return;
+    }
+
+    setIsSubmittingEditor(true);
+    setVideoActionFeedback(planOnly ? '🧠 Gerando Plano JSON do Editor...' : '📤 Enviando vídeo do celular para o servidor...');
+    try {
+      if (planOnly) {
+        const res = await fetch('/backend/api/videos/editor/plan', {
+          method: 'POST',
+          headers: getAuthHeaders(),
+          body: JSON.stringify({
+            prompt: editorPromptText.trim(),
+            style: editorStyle,
+            aspect_ratio: editorAspectRatio,
+            overlay_headline: editorHeadline.trim() || null,
+            plan_only: true
+          })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          setEditorPlanPreview(data.plan);
+          setVideoActionFeedback('✅ Plano de edição validado com sucesso!');
+        } else {
+          setVideoActionFeedback(`⚠️ ${data.error || 'Plano inválido.'}`);
+        }
+        return;
+      }
+
+      const ext = (editorVideoFile.name.split('.').pop() || 'mp4').toLowerCase();
+      const auth = getAuthHeaders();
+      const upRes = await fetch(`/backend/api/videos/media/upload?subfolder=clones&prefix=mobile-editor&ext=${encodeURIComponent(ext)}`, {
+        method: 'POST',
+        headers: {
+          ...(auth.Authorization ? { Authorization: auth.Authorization } : {}),
+          'Content-Type': 'application/octet-stream'
+        },
+        body: editorVideoFile
+      });
+      const upData = await upRes.json();
+      if (!upRes.ok || !upData.success || !upData.url) {
+        throw new Error(upData.error || 'Falha ao enviar vídeo do celular.');
+      }
+
+      setVideoActionFeedback('🎬 Enviando edição para a fila da RTX 2060...');
+      const jobRes = await fetch('/backend/api/videos/jobs', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          job_type: 'EDITOR',
+          input_media_url: upData.url,
+          prompt_instruction: editorPromptText.trim(),
+          interactive_overlay: editorStyle,
+          aspect_ratio: editorAspectRatio,
+          overlay_headline: editorHeadline.trim() || null,
+          session_id: activeSessionId
+        })
+      });
+      const jobData = await jobRes.json();
+      if (!jobRes.ok || !jobData.success) {
+        throw new Error(jobData.error || 'Erro ao enfileirar edição.');
+      }
+
+      setEditorPlanPreview(jobData.plan || null);
+      setEditorVideoFile(null);
+      setVideoActionFeedback(`✅ Edição #${jobData.job.id} na fila da RTX 2060! Acompanhe na Galeria.`);
+      await fetchVideoStudioSummary();
+      setVideoSubTab('gallery');
+    } catch (err) {
+      setVideoActionFeedback(`❌ ${err.message}`);
+    } finally {
+      setIsSubmittingEditor(false);
+    }
+  };
+
   const handleRetryVideoJob = async (jobId) => {
     try {
       await fetch(`/backend/api/videos/jobs/${jobId}/retry`, {
@@ -2395,9 +2485,10 @@ export default function MobileGigaMente({ onNavigate }) {
               </div>
 
               {/* SUB-ABAS INTERNAS DO ESTÚDIO */}
-              <div style={{ display: 'flex', gap: '6px' }}>
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                 {[
                   { id: 'produce', label: '🎥 Produzir' },
+                  { id: 'editor', label: '✂️ Editor IA' },
                   { id: 'clones', label: `👤 Avatares (${videoClones.length})` },
                   { id: 'gallery', label: `📂 Galeria (${videoJobs.length})` }
                 ].map(st => (
@@ -2438,6 +2529,156 @@ export default function MobileGigaMente({ onNavigate }) {
                 fontWeight: '600'
               }}>
                 {videoActionFeedback}
+              </div>
+            )}
+
+            {/* SUB-ABA: EDITOR IA NO CELULAR */}
+            {videoSubTab === 'editor' && (
+              <div style={{
+                background: '#111b21',
+                borderRadius: '14px',
+                padding: '14px',
+                border: '1px solid rgba(56, 189, 248, 0.25)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '12px'
+              }}>
+                <div>
+                  <div style={{ fontWeight: '800', fontSize: '0.92rem', color: '#fff' }}>
+                    ✂️ Editor Automático IA (Vídeo Real)
+                  </div>
+                  <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '2px' }}>
+                    Envie um vídeo da galeria do celular e peça em português: corte de pausas, legenda karaokê, zoom e normalização.
+                  </div>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: '700', color: '#cbd5e1', marginBottom: '6px' }}>
+                    1. Vídeo do Celular (.mp4 / .mov)
+                  </label>
+                  <input
+                    type="file"
+                    accept="video/*"
+                    onChange={(e) => setEditorVideoFile(e.target.files?.[0] || null)}
+                    style={{ width: '100%', color: '#e2e8f0', fontSize: '0.8rem' }}
+                  />
+                  {editorVideoFile && (
+                    <div style={{ fontSize: '0.74rem', color: '#86efac', marginTop: '4px' }}>
+                      ✅ {editorVideoFile.name} ({(editorVideoFile.size / (1024 * 1024)).toFixed(1)} MB)
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: '700', color: '#cbd5e1', marginBottom: '6px' }}>
+                    2. Pedido em Português
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={editorPromptText}
+                    onChange={(e) => setEditorPromptText(e.target.value)}
+                    placeholder="Ex.: Corta as pausas, coloca legenda karaokê, zoom dinâmico e normaliza o áudio."
+                    style={{
+                      width: '100%',
+                      padding: '10px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(255,255,255,0.12)',
+                      background: '#0b141a',
+                      color: '#fff',
+                      fontSize: '0.84rem'
+                    }}
+                  />
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.72rem', color: '#94a3b8', marginBottom: '4px' }}>Estilo</label>
+                    <select
+                      value={editorStyle}
+                      onChange={(e) => setEditorStyle(e.target.value)}
+                      style={{ width: '100%', padding: '9px', borderRadius: '10px', background: '#0b141a', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', fontSize: '0.8rem' }}
+                    >
+                      <option value="reels_dynamic">Reels Karaokê</option>
+                      <option value="clean_subtitles">Legenda Limpa</option>
+                      <option value="podcast">Podcast</option>
+                      <option value="minimal">Minimal</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.72rem', color: '#94a3b8', marginBottom: '4px' }}>Formato</label>
+                    <select
+                      value={editorAspectRatio}
+                      onChange={(e) => setEditorAspectRatio(e.target.value)}
+                      style={{ width: '100%', padding: '9px', borderRadius: '10px', background: '#0b141a', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', fontSize: '0.8rem' }}
+                    >
+                      <option value="9:16">9:16 Reels</option>
+                      <option value="16:9">16:9 Horizontal</option>
+                      <option value="1:1">1:1 Quadrado</option>
+                    </select>
+                  </div>
+                </div>
+
+                <input
+                  type="text"
+                  value={editorHeadline}
+                  onChange={(e) => setEditorHeadline(e.target.value)}
+                  placeholder="Título no topo (opcional)"
+                  style={{ width: '100%', padding: '10px', borderRadius: '10px', background: '#0b141a', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', fontSize: '0.82rem' }}
+                />
+
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button
+                    type="button"
+                    disabled={isSubmittingEditor}
+                    onClick={() => handleRunMobileEditorIA(true)}
+                    style={{
+                      flex: 1,
+                      padding: '11px',
+                      borderRadius: '12px',
+                      border: '1px solid rgba(255,255,255,0.18)',
+                      background: 'rgba(255,255,255,0.06)',
+                      color: '#e2e8f0',
+                      fontWeight: '700',
+                      fontSize: '0.8rem',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    🧠 Só Plano
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isSubmittingEditor}
+                    onClick={() => handleRunMobileEditorIA(false)}
+                    style={{
+                      flex: 2,
+                      padding: '11px',
+                      borderRadius: '12px',
+                      border: 'none',
+                      background: 'linear-gradient(135deg, #0ea5e9, #8b5cf6)',
+                      color: '#fff',
+                      fontWeight: '800',
+                      fontSize: '0.84rem',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {isSubmittingEditor ? '⏳ Enviando...' : '✂️ Editar Vídeo na RTX 2060'}
+                  </button>
+                </div>
+
+                {editorPlanPreview && (
+                  <pre style={{
+                    margin: 0,
+                    padding: '10px',
+                    borderRadius: '10px',
+                    background: '#0b141a',
+                    color: '#bae6fd',
+                    fontSize: '0.7rem',
+                    maxHeight: '180px',
+                    overflow: 'auto'
+                  }}>
+                    {JSON.stringify(editorPlanPreview, null, 2)}
+                  </pre>
+                )}
               </div>
             )}
 
