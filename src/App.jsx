@@ -137,20 +137,28 @@ function App() {
   }, []);
 
   // Verificador Automático de Versão (Roda sempre que abre o APK ou volta para o App)
-  const APP_VERSION_CODE = 30;
+  const FALLBACK_VERSION_CODE = 34;
 
   const checkMobileServerVersion = async () => {
     try {
+      let currentCode = FALLBACK_VERSION_CODE;
+      try {
+        const appInfo = await CapApp.getInfo();
+        if (appInfo && appInfo.build && Number(appInfo.build) > 0) {
+          currentCode = Number(appInfo.build);
+        }
+      } catch (_) {}
+
       const res = await fetch('/backend/api/mobile/version');
       if (!res.ok) return;
       const data = await res.json();
       if (!data || !data.success) return;
 
-      const serverVersion = Number(data.versionCode || APP_VERSION_CODE);
+      const serverVersion = Number(data.versionCode || currentCode);
 
-      if (serverVersion > APP_VERSION_CODE) {
+      if (serverVersion > currentCode) {
         setAvailableUpdate({
-          currentVersion: APP_VERSION_CODE,
+          currentVersion: currentCode,
           serverVersion,
           versionName: data.versionName || `2.${serverVersion}`,
           apkDownloadUrl: data.apkDownloadUrl || 'https://app.gigahub.site/downloads/gigahub-mobile.apk',
