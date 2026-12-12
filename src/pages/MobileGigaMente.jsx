@@ -1497,30 +1497,41 @@ export default function MobileGigaMente({ onNavigate }) {
       }
 
       const ext = (editorVideoFile.name.split('.').pop() || 'mp4').toLowerCase();
-      const auth = getAuthHeaders();
-      const CHUNK_SIZE = 768 * 1024; // 768KB por chunk para não estourar memória do WebView/Capacitor Android
+      const CHUNK_SIZE = 512 * 1024; // 512KB por chunk em Base64 JSON (100% compatível com CapacitorHttp Android)
       const totalChunks = Math.max(1, Math.ceil(editorVideoFile.size / CHUNK_SIZE));
       const uploadId = `mob_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
       let uploadedUrl = null;
 
+      const blobToBase64 = (blob) => new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const resStr = String(reader.result || '');
+          const idx = resStr.indexOf('base64,');
+          resolve(idx >= 0 ? resStr.slice(idx + 7) : resStr);
+        };
+        reader.onerror = () => reject(new Error('Falha ao ler pedaço do vídeo no celular.'));
+        reader.readAsDataURL(blob);
+      });
+
       for (let i = 0; i < totalChunks; i++) {
         const start = i * CHUNK_SIZE;
         const end = Math.min(editorVideoFile.size, start + CHUNK_SIZE);
-        const sliceBuf = await editorVideoFile.slice(start, end).arrayBuffer();
+        const chunkB64 = await blobToBase64(editorVideoFile.slice(start, end));
         const pct = Math.round(((i + 1) / totalChunks) * 100);
         setVideoActionFeedback(`📤 Enviando vídeo (${pct}%)...`);
 
-        const upRes = await fetch(
-          `/backend/api/videos/media/upload-chunk?upload_id=${encodeURIComponent(uploadId)}&chunk_index=${i}&total_chunks=${totalChunks}&subfolder=clones&ext=${encodeURIComponent(ext)}`,
-          {
-            method: 'POST',
-            headers: {
-              ...(auth.Authorization ? { Authorization: auth.Authorization } : {}),
-              'Content-Type': 'application/octet-stream'
-            },
-            body: sliceBuf
-          }
-        );
+        const upRes = await fetch('/backend/api/videos/media/upload-chunk', {
+          method: 'POST',
+          headers: getAuthHeaders(),
+          body: JSON.stringify({
+            upload_id: uploadId,
+            chunk_index: i,
+            total_chunks: totalChunks,
+            subfolder: 'clones',
+            ext,
+            chunk_base64: chunkB64
+          })
+        });
         const upData = await upRes.json();
         if (!upRes.ok || !upData.success) {
           throw new Error(upData.error || `Falha no envio da parte ${i + 1}/${totalChunks}.`);
