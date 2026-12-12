@@ -1498,17 +1498,40 @@ export default function MobileGigaMente({ onNavigate }) {
 
       const ext = (editorVideoFile.name.split('.').pop() || 'mp4').toLowerCase();
       const auth = getAuthHeaders();
-      const upRes = await fetch(`/backend/api/videos/media/upload?subfolder=clones&prefix=mobile-editor&ext=${encodeURIComponent(ext)}`, {
-        method: 'POST',
-        headers: {
-          ...(auth.Authorization ? { Authorization: auth.Authorization } : {}),
-          'Content-Type': 'application/octet-stream'
-        },
-        body: editorVideoFile
-      });
-      const upData = await upRes.json();
-      if (!upRes.ok || !upData.success || !upData.url) {
-        throw new Error(upData.error || 'Falha ao enviar vídeo do celular.');
+      const CHUNK_SIZE = 768 * 1024; // 768KB por chunk para não estourar memória do WebView/Capacitor Android
+      const totalChunks = Math.max(1, Math.ceil(editorVideoFile.size / CHUNK_SIZE));
+      const uploadId = `mob_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      let uploadedUrl = null;
+
+      for (let i = 0; i < totalChunks; i++) {
+        const start = i * CHUNK_SIZE;
+        const end = Math.min(editorVideoFile.size, start + CHUNK_SIZE);
+        const sliceBuf = await editorVideoFile.slice(start, end).arrayBuffer();
+        const pct = Math.round(((i + 1) / totalChunks) * 100);
+        setVideoActionFeedback(`📤 Enviando vídeo (${pct}%)...`);
+
+        const upRes = await fetch(
+          `/backend/api/videos/media/upload-chunk?upload_id=${encodeURIComponent(uploadId)}&chunk_index=${i}&total_chunks=${totalChunks}&subfolder=clones&ext=${encodeURIComponent(ext)}`,
+          {
+            method: 'POST',
+            headers: {
+              ...(auth.Authorization ? { Authorization: auth.Authorization } : {}),
+              'Content-Type': 'application/octet-stream'
+            },
+            body: sliceBuf
+          }
+        );
+        const upData = await upRes.json();
+        if (!upRes.ok || !upData.success) {
+          throw new Error(upData.error || `Falha no envio da parte ${i + 1}/${totalChunks}.`);
+        }
+        if (upData.completed && upData.url) {
+          uploadedUrl = upData.url;
+        }
+      }
+
+      if (!uploadedUrl) {
+        throw new Error('Upload concluído sem URL de retorno.');
       }
 
       setVideoActionFeedback('🎬 Enviando edição para a fila da RTX 2060...');
@@ -1517,7 +1540,7 @@ export default function MobileGigaMente({ onNavigate }) {
         headers: getAuthHeaders(),
         body: JSON.stringify({
           job_type: 'EDITOR',
-          input_media_url: upData.url,
+          input_media_url: uploadedUrl,
           prompt_instruction: editorPromptText.trim(),
           interactive_overlay: editorStyle,
           aspect_ratio: editorAspectRatio,
