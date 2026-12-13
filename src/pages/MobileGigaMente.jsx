@@ -2720,9 +2720,8 @@ export default function MobileGigaMente({ onNavigate }) {
                         onChange={(e) => setAppearanceMode(e.target.value)}
                         style={{ width: '100%', padding: '9px', borderRadius: '8px', background: '#0b141a', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', fontSize: '0.78rem' }}
                       >
-                        <option value="hybrid">Híbrido (Recomendado — preserva rosto/boca)</option>
-                        <option value="mode_a">Modo A (Edita roupa/cabelo/fundo no vídeo)</option>
-                        <option value="mode_b">Modo B (Anima foto de referência)</option>
+                        <option value="hybrid">Aparência Completa (Fundo + Roupa + Cabelo + LUT; rosto/boca originais)</option>
+                        <option value="mode_a">Somente Fundo + Correção de Cor (mantém roupa original)</option>
                       </select>
                       <select
                         value={selectedPresetId}
@@ -3226,9 +3225,8 @@ export default function MobileGigaMente({ onNavigate }) {
                         onChange={(e) => setAppearanceMode(e.target.value)}
                         style={{ width: '100%', padding: '9px', borderRadius: '8px', background: '#0b141a', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', fontSize: '0.78rem' }}
                       >
-                        <option value="hybrid">Híbrido (Recomendado — preserva rosto/boca)</option>
-                        <option value="mode_a">Modo A (Edita roupa/cabelo/fundo no vídeo)</option>
-                        <option value="mode_b">Modo B (Anima foto de referência)</option>
+                        <option value="hybrid">Aparência Completa (Fundo + Roupa + Cabelo + LUT; rosto/boca originais)</option>
+                        <option value="mode_a">Somente Fundo + Correção de Cor (mantém roupa original)</option>
                       </select>
                       <select
                         value={selectedPresetId}
