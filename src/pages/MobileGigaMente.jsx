@@ -104,6 +104,15 @@ export default function MobileGigaMente({ onNavigate }) {
   const [editorHeadline, setEditorHeadline] = useState('');
   const [editorPlanPreview, setEditorPlanPreview] = useState(null);
   const [isSubmittingEditor, setIsSubmittingEditor] = useState(false);
+  // Aparência por Foto de Referência no Mobile
+  const [appearanceEnabled, setAppearanceEnabled] = useState(false);
+  const [appearanceMode, setAppearanceMode] = useState('hybrid');
+  const [appearancePresets, setAppearancePresets] = useState([]);
+  const [selectedPresetId, setSelectedPresetId] = useState('');
+  const [appearancePhotoBase64, setAppearancePhotoBase64] = useState('');
+  const [appearancePhotoName, setAppearancePhotoName] = useState('');
+  const [newPresetName, setNewPresetName] = useState('');
+  const [isSavingPreset, setIsSavingPreset] = useState(false);
 
   // Formulário de Criação / Atualização de Avatar (Foto, Vídeo 2-em-1 e Gravação de Voz)
   const [newCloneName, setNewCloneName] = useState('');
@@ -1065,6 +1074,9 @@ export default function MobileGigaMente({ onNavigate }) {
         if (Array.isArray(data.jobs)) {
           setVideoJobs(data.jobs);
         }
+        if (Array.isArray(data.appearance_presets)) {
+          setAppearancePresets(data.appearance_presets);
+        }
       }
     } catch (err) {
       console.warn('Erro ao carregar resumo do Giga Vídeos:', err);
@@ -1461,6 +1473,34 @@ export default function MobileGigaMente({ onNavigate }) {
     }
   };
 
+  const handleSaveMobilePreset = async () => {
+    if (!newPresetName.trim() || !appearancePhotoBase64) {
+      setVideoActionFeedback('⚠️ Informe um nome (ex.: Camisa Social) e selecione uma foto.');
+      return;
+    }
+    setIsSavingPreset(true);
+    try {
+      const res = await fetch('/backend/api/videos/appearance-presets', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ name: newPresetName.trim(), category: 'visual', photo_base64: appearancePhotoBase64 })
+      });
+      const data = await res.json();
+      if (res.ok && data.success && data.preset) {
+        setNewPresetName('');
+        setSelectedPresetId(String(data.preset.id));
+        await fetchVideoStudioSummary();
+        setVideoActionFeedback(`✅ Preset "${data.preset.name}" salvo!`);
+      } else {
+        setVideoActionFeedback(`⚠️ ${data.error || 'Erro ao salvar preset.'}`);
+      }
+    } catch (_) {
+      setVideoActionFeedback('❌ Erro ao salvar preset.');
+    } finally {
+      setIsSavingPreset(false);
+    }
+  };
+
   const handleRunMobileEditorIA = async (planOnly = false) => {
     if (!editorPromptText.trim()) {
       setVideoActionFeedback('⚠️ Descreva em português o que deseja editar no vídeo.');
@@ -1483,6 +1523,8 @@ export default function MobileGigaMente({ onNavigate }) {
             style: editorStyle,
             aspect_ratio: editorAspectRatio,
             overlay_headline: editorHeadline.trim() || null,
+            appearance_mode: appearanceEnabled ? appearanceMode : 'off',
+            appearance_preset_id: appearanceEnabled && selectedPresetId ? Number(selectedPresetId) : null,
             plan_only: true
           })
         });
@@ -1556,6 +1598,9 @@ export default function MobileGigaMente({ onNavigate }) {
           interactive_overlay: editorStyle,
           aspect_ratio: editorAspectRatio,
           overlay_headline: editorHeadline.trim() || null,
+          appearance_mode: appearanceEnabled ? appearanceMode : 'off',
+          appearance_preset_id: appearanceEnabled && selectedPresetId ? Number(selectedPresetId) : null,
+          appearance_photo_base64: appearanceEnabled && !selectedPresetId && appearancePhotoBase64 ? appearancePhotoBase64 : null,
           session_id: activeSessionId
         })
       });
@@ -2660,6 +2705,76 @@ export default function MobileGigaMente({ onNavigate }) {
                   style={{ width: '100%', padding: '10px', borderRadius: '10px', background: '#0b141a', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', fontSize: '0.82rem' }}
                 />
 
+                <div style={{ padding: '10px', borderRadius: '10px', border: '1px solid rgba(56,189,248,0.28)', background: 'rgba(15,23,42,0.55)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#e2e8f0' }}>🪄 Aparência por Foto de Referência</span>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.74rem', color: '#38bdf8', fontWeight: 700 }}>
+                      <input type="checkbox" checked={appearanceEnabled} onChange={(e) => setAppearanceEnabled(e.target.checked)} />
+                      {appearanceEnabled ? 'Ativo' : 'Off'}
+                    </label>
+                  </div>
+                  {appearanceEnabled && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '8px' }}>
+                      <select
+                        value={appearanceMode}
+                        onChange={(e) => setAppearanceMode(e.target.value)}
+                        style={{ width: '100%', padding: '9px', borderRadius: '8px', background: '#0b141a', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', fontSize: '0.78rem' }}
+                      >
+                        <option value="hybrid">Híbrido (Recomendado — preserva rosto/boca)</option>
+                        <option value="mode_a">Modo A (Edita roupa/cabelo/fundo no vídeo)</option>
+                        <option value="mode_b">Modo B (Anima foto de referência)</option>
+                      </select>
+                      <select
+                        value={selectedPresetId}
+                        onChange={(e) => setSelectedPresetId(e.target.value)}
+                        style={{ width: '100%', padding: '9px', borderRadius: '8px', background: '#0b141a', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', fontSize: '0.78rem' }}
+                      >
+                        <option value="">-- Usar foto enviada agora --</option>
+                        {appearancePresets.map((pr) => (
+                          <option key={pr.id} value={String(pr.id)}>{pr.name}</option>
+                        ))}
+                      </select>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          if (!f) return;
+                          setAppearancePhotoName(f.name);
+                          const b64 = await fileToDataUrl(f);
+                          setAppearancePhotoBase64(b64);
+                          setSelectedPresetId('');
+                        }}
+                        style={{ color: '#cbd5e1', fontSize: '0.76rem' }}
+                      />
+                      {appearancePhotoBase64 && (
+                        <div style={{ display: 'flex', gap: '6px' }}>
+                          <input
+                            type="text"
+                            value={newPresetName}
+                            onChange={(e) => setNewPresetName(e.target.value)}
+                            placeholder="Nome do preset (ex.: Camisa Social)"
+                            style={{ flex: 1, padding: '8px', borderRadius: '8px', background: '#0b141a', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', fontSize: '0.76rem' }}
+                          />
+                          <button
+                            type="button"
+                            disabled={isSavingPreset}
+                            onClick={handleSaveMobilePreset}
+                            style={{ padding: '8px 10px', borderRadius: '8px', border: 'none', background: '#0ea5e9', color: '#fff', fontWeight: 700, fontSize: '0.74rem' }}
+                          >
+                            {isSavingPreset ? '...' : '💾 Salvar'}
+                          </button>
+                        </div>
+                      )}
+                      {appearancePhotoName && (
+                        <div style={{ fontSize: '0.72rem', color: '#86efac' }}>
+                          Foto: {appearancePhotoName} • Estimativa RTX 2060: ~{appearanceMode === 'mode_b' ? '8' : '6'} min
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <button
                     type="button"
@@ -3096,7 +3211,77 @@ export default function MobileGigaMente({ onNavigate }) {
                   </div>
 
                   {/* NOME E GÊNERO DO AVATAR */}
-                  <div style={{ display: 'flex', gap: '8px' }}>
+                  <div style={{ padding: '10px', borderRadius: '10px', border: '1px solid rgba(56,189,248,0.28)', background: 'rgba(15,23,42,0.55)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#e2e8f0' }}>🪄 Aparência por Foto de Referência</span>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.74rem', color: '#38bdf8', fontWeight: 700 }}>
+                      <input type="checkbox" checked={appearanceEnabled} onChange={(e) => setAppearanceEnabled(e.target.checked)} />
+                      {appearanceEnabled ? 'Ativo' : 'Off'}
+                    </label>
+                  </div>
+                  {appearanceEnabled && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '8px' }}>
+                      <select
+                        value={appearanceMode}
+                        onChange={(e) => setAppearanceMode(e.target.value)}
+                        style={{ width: '100%', padding: '9px', borderRadius: '8px', background: '#0b141a', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', fontSize: '0.78rem' }}
+                      >
+                        <option value="hybrid">Híbrido (Recomendado — preserva rosto/boca)</option>
+                        <option value="mode_a">Modo A (Edita roupa/cabelo/fundo no vídeo)</option>
+                        <option value="mode_b">Modo B (Anima foto de referência)</option>
+                      </select>
+                      <select
+                        value={selectedPresetId}
+                        onChange={(e) => setSelectedPresetId(e.target.value)}
+                        style={{ width: '100%', padding: '9px', borderRadius: '8px', background: '#0b141a', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', fontSize: '0.78rem' }}
+                      >
+                        <option value="">-- Usar foto enviada agora --</option>
+                        {appearancePresets.map((pr) => (
+                          <option key={pr.id} value={String(pr.id)}>{pr.name}</option>
+                        ))}
+                      </select>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          if (!f) return;
+                          setAppearancePhotoName(f.name);
+                          const b64 = await fileToDataUrl(f);
+                          setAppearancePhotoBase64(b64);
+                          setSelectedPresetId('');
+                        }}
+                        style={{ color: '#cbd5e1', fontSize: '0.76rem' }}
+                      />
+                      {appearancePhotoBase64 && (
+                        <div style={{ display: 'flex', gap: '6px' }}>
+                          <input
+                            type="text"
+                            value={newPresetName}
+                            onChange={(e) => setNewPresetName(e.target.value)}
+                            placeholder="Nome do preset (ex.: Camisa Social)"
+                            style={{ flex: 1, padding: '8px', borderRadius: '8px', background: '#0b141a', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', fontSize: '0.76rem' }}
+                          />
+                          <button
+                            type="button"
+                            disabled={isSavingPreset}
+                            onClick={handleSaveMobilePreset}
+                            style={{ padding: '8px 10px', borderRadius: '8px', border: 'none', background: '#0ea5e9', color: '#fff', fontWeight: 700, fontSize: '0.74rem' }}
+                          >
+                            {isSavingPreset ? '...' : '💾 Salvar'}
+                          </button>
+                        </div>
+                      )}
+                      {appearancePhotoName && (
+                        <div style={{ fontSize: '0.72rem', color: '#86efac' }}>
+                          Foto: {appearancePhotoName} • Estimativa RTX 2060: ~{appearanceMode === 'mode_b' ? '8' : '6'} min
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div style={{ display: 'flex', gap: '8px' }}>
                     <div style={{ flex: 2 }}>
                       <label style={{ fontSize: '0.76rem', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
                         Nome do Avatar *
