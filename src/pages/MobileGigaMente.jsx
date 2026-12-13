@@ -98,7 +98,7 @@ export default function MobileGigaMente({ onNavigate }) {
 
   // Estados do Modo Editor IA no Mobile (vídeo real -> cortes, karaokê, zoom, 3D)
   const [editorVideoFile, setEditorVideoFile] = useState(null);
-  const [editorPromptText, setEditorPromptText] = useState('Corta as pausas, coloca legenda karaokê pt-BR, zoom dinâmico nos destaques, título no topo e normaliza o áudio.');
+  const [editorPromptText, setEditorPromptText] = useState('Edite no estilo Dinâmico Instagram: corte pausas, legenda karaokê grande pt-BR, punch-in nas frases importantes e evento visual a cada 2 segundos, zoom in e zoom out em destaques também. Entenda o que eu falar e anime, em tamanho grande e sincronizado, elementos que façam sentido com cada ideia citada, sem cobrir meu rosto ou a legenda. Se eu citar números, mostre gráfico/contador com esses valores; se citar lista, mostre os itens um a um. Sound design discreto e áudio normalizado.');
   const [editorStyle, setEditorStyle] = useState('reels_dynamic');
   const [editorAspectRatio, setEditorAspectRatio] = useState('9:16');
   const [editorHeadline, setEditorHeadline] = useState('');
